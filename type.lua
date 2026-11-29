@@ -41,6 +41,12 @@ end})
 
 Type.KINDS = util.invert_table(Type.INVERTED_KINDS)
 
+
+Type.AGGREGATE_TYPES = {}
+Type.AGGREGATE_TYPES[Type.KINDS["STRUCT"]] = 1
+Type.AGGREGATE_TYPES[Type.KINDS["UNION"]] = 1
+Type.AGGREGATE_TYPES[Type.KINDS["ARRAY"]] = 1
+
 Type.INTEGRAL_TYPES = {}
 Type.INTEGRAL_TYPES[Type.KINDS["INT"]] = 1
 Type.INTEGRAL_TYPES[Type.KINDS["LONG"]] = 1
@@ -110,6 +116,13 @@ function Type.same_type_chain(type1, type2, allow_length_mismatch, allow_array_d
     return type1 == type2 -- both are nil
 end
 
+    function Type.is_base_type(kind)
+        if(type(kind) == "table") then
+            return kind.kind and Type.BASE_KINDS[Type.INVERTED_KINDS[kind.kind]]
+        else
+            return Type.BASE_KINDS[string.upper(kind)]
+        end
+    end
 
     function Type.base(kind)
         if(type(kind) == "table") then
@@ -152,9 +165,7 @@ end
         return Type:new({kind = Type.KINDS["UNION"], id = id, members = members or {}})
     end
 
-    function Type.is_base_type(type)
-        return Type.BASE_KINDS[string.upper(Type.INVERTED_KINDS[type.kind])]
-    end
+
 
     function Type.to_string(type)
         if(type == nil) then

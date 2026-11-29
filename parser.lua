@@ -217,6 +217,7 @@ function Parser.parse(toks, symbol_table)
 
     function parse_parameter_declaration()
         local parameter_declaration_node = new("PARAMETER_DECLARATION")
+        parameter_declaration_node.storage_class_specifier = parse_storage_class_specifier()
         parameter_declaration_node.type_specifier = parse_type_specifier()
         -- should allow for abstract declarators
         if(not multi_check({",", ")"})) then
@@ -1004,6 +1005,9 @@ function Parser.parse(toks, symbol_table)
         elseif(accept("(")) then
             node = parse_expression()
             expect(")")
+        -- elseif(accept("{")) then
+        --     node = parse_initializer_list()
+        --     expect("}")
         else
             Diagnostics.submit(Message.error("Unexpected token: " .. peek_token().value, peek_token().pos))
         end

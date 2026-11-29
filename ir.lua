@@ -10,7 +10,7 @@ local CodeGen = require('codegen')
 -- Intermediate representation code generation
 
 local IRVisitor = {
-                    types = {["INT"]=1, ["LONG"]=1, ["CHAR"]=1, ["VOID"]=1, ["POINTER"]=1}, -- size of the types
+                    types = {["INT"]=1, ["LONG"]=1, ["CHAR"]=1, ["VOID"]=1, ["POINTER"]=1, ["FUNCTION"]=1}, -- size of the types
                     global_method = {id = "!global"},
                     LONG_BITS = 32,
                     INT_BITS = 16
@@ -28,7 +28,6 @@ function IRVisitor:sizeof(type)
     if(type.kind == Type.KINDS["STRUCT"] or type.kind == Type.KINDS["UNION"]) then
         return size * type.size
     end
-    
     assert(type ~= nil, "Base type is nil")
     return IRVisitor.types[Type.INVERTED_KINDS[type.kind]] * size
 end
@@ -385,9 +384,15 @@ function IRVisitor.generate_ir_code(ast, breakpoints)
 
                 -- new_scope(current_method.id)
 
-                
+                -- local register_param_count = 0
                 for i, p in ipairs(declarator.direct_declarator.parameter_list or {}) do -- this is hell
-                    local param_place = operand.p(i-1)
+                    local param_place
+                    -- if(p.storage_class_specifier and p.storage_class_specifier.kind == "register") then
+                    --     param_place = standard_function_arguments[register_param_count - 1]
+                    -- else
+                        param_place = operand.p(i-1)
+                    -- end
+
                     if(p.value_type.kind == Type.KINDS["LONG"]) then
                         param_place.bitsize = IRVisitor.LONG_BITS
                     end
@@ -668,7 +673,6 @@ end
             end
             return copy_place(n.place)
         end
-
         local false_label = operand.lb()
         local true_label = operand.lb()
         local end_label = operand.lb()
@@ -680,6 +684,7 @@ end
         table.insert(tac[current_method.id], {type="label", target=false_label})
         table.insert(tac[current_method.id], {type="mov", source=operand.i(0), dest=temp_place})
         table.insert(tac[current_method.id], {type="label", target=end_label})
+        
         return temp_place
     end
 
@@ -868,15 +873,15 @@ end
 
     function emit_inclusive_and_expression(n)
         if(node_check(n, "INCLUSIVE_AND_EXPRESSION")) then
-            emit_equality_expression(n[1])
+            n[1].place = emit_bool_rvalue(n[1])
             n.place = load_operand_into_register(n[1].place)
             for i = 2, #n do
-                emit_equality_expression(n[i])
+                n[i].place = emit_bool_rvalue(n[i])
                 local next_reg = load_operand_into_register(n[i].place)
                 table.insert(tac[current_method.id], {type="and", source=next_reg, dest=n.place})
             end
         else
-            emit_equality_expression(n)
+            n.place = emit_bool_rvalue(n)
         end
     end
 
@@ -1025,10 +1030,12 @@ end
         -- complete this
         local start_label = operand.lb()
         local end_label = operand.lb()
+        table.insert(loop_labels, {update_lb=start_label, end_lb=end_label})
         table.insert(tac[current_method.id], {type="label", target=start_label})
         emit_statement(n.statement)
-        emit_bool_control_flow(n.condition, start_label, end_label)
+        emit_bool_control_flow(n.condition[1], start_label, end_label)
         table.insert(tac[current_method.id], {type="label", target=end_label})
+        table.remove(loop_labels)
     end
 
     function emit_asm(n)
@@ -1701,6 +1708,7 @@ end
                 if(aggregate_types[Type.INVERTED_KINDS[symbol.type.kind]]) then
                     
                     n.place = emit_address_of(symbol.place)
+                    
                 else
                     n.place = symbol.place
                 end

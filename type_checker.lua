@@ -55,6 +55,7 @@ function Type_Checker.type_check(ast, symbol_table)
     end
 
     function check_struct_or_union_type(n)
+        local lua_type = type -- messy
         if(n.declaration) then
             local type = nil
             if(n.is_struct) then
@@ -89,7 +90,6 @@ function Type_Checker.type_check(ast, symbol_table)
         else
             n.value_type = get_symbol(n.id.id, symbol_table.tag).type
         end
-
         --n.handle = get_symbol(n.id.id, symbol_table.tag)
     end
 
@@ -144,6 +144,7 @@ function Type_Checker.type_check(ast, symbol_table)
                     end
                     -- checks whether the initializer list can be morphed into the target type
                     if(not match_initializer_list(declarator.initializer, declarator.value_type, get_implicit_cast)) then
+                        
                         Diagnostics.submit(Message.error("Initializer list does not match the declared type", declarator.pos))
                     end
 
@@ -232,6 +233,7 @@ function Type_Checker.type_check(ast, symbol_table)
             check_block(n.block)
             exit_scope()
         end
+
 
 
         return n.value_type
@@ -472,7 +474,28 @@ function Type_Checker.type_check(ast, symbol_table)
                     return false
                 end
             end
+            if(type.kind == Type.KINDS["FUNCTION"] or target.kind == Type.KINDS["FUNCTION"]) then
+                if(type.kind ~= target.kind) then
+                    return false
+                end
 
+                if(#type.parameter_types ~= #target.parameter_types) then
+                    return false
+                end
+                for i, param in ipairs(type.parameter_types) do
+                    if(not can_coerce(param, target.parameter_types[i])) then
+                        return false
+                    end
+                end
+
+                local type_has_void = type.return_type.kind == Type.KINDS["VOID"]
+                local target_has_void = target.return_type.kind == Type.KINDS["VOID"]
+
+                if(not can_coerce(type.return_type, target.return_type) or type_has_void ~= target_has_void) then
+                    return false
+                end
+            end
+            
             return true
         else
             return false
@@ -519,6 +542,7 @@ function Type_Checker.type_check(ast, symbol_table)
             elseif(node_check(child, "INITIALIZER")) then
                 if(target_type.kind == Type.KINDS["STRUCT"]) then
                     same_type = can_coerce(check_initializer(child), target_type.members[i].type)
+                    -- print(to_string_pretty(child.value_type), to_string_pretty(target_type))
                     if(same_type and not node_check(child.value, "STRING_LITERAL")) then
                         n[i].value = coercion_function(child.value, target_type.members[i].type)
                     end
@@ -715,10 +739,11 @@ function Type_Checker.type_check(ast, symbol_table)
         if(node_check(n, "EQUALITY_EXPRESSION")) then
             for i=1, #n, 2 do
                 local relational_type = check_relational_expression(n[i])
-                if(not Type.INTEGRAL_TYPES[relational_type.kind]) then
+                if(not (Type.INTEGRAL_TYPES[relational_type.kind])) then
                     Diagnostics.submit(Message.error("Equality expression terms must be integral types", n[i].pos))
                 end
             end
+            
             
             local current_type = Type.compare_and_choose_largest_integral_type(n[1].value_type, n[3].value_type)
             n[1] = get_implicit_cast(n[1], current_type)
@@ -930,6 +955,9 @@ function Type_Checker.type_check(ast, symbol_table)
                 n.value_type = pointer(n.value_type)
             end
             check_cast_expression(n.child)
+            if((Type.AGGREGATE_TYPES[n.child.value_type.kind] and not n.value_type.kind == Type.KINDS["POINTER"]) or Type.AGGREGATE_TYPES[n.value_type.kind]) then
+                Diagnostics.submit(Message.error("Attempted type cast between non-scalar types: " .. to_string_pretty(n.child.value_type) .. " and " .. to_string_pretty(n.value_type), n.pos))
+            end
         else
             n.value_type = check_unary_expression(n)
         end
@@ -1064,7 +1092,7 @@ function Type_Checker.type_check(ast, symbol_table)
                     end
                 elseif(operation.type == "(") then
                     n.value_types[i-1] = n.value_types[i-1].kind == Type.KINDS["POINTER"] and n.value_types[i-1].points_to or n.value_types[i-1]
-                    
+                    -- over eagerly converts function pointer to function
                     if(n.value_types[i-1].kind == Type.KINDS["FUNCTION"]) then
                         
                         check_argument_list(operation, n.value_types[i-1].parameter_types) -- passes entire operation node to update the argument tree if a cast is needed
@@ -1156,6 +1184,8 @@ function Type_Checker.type_check(ast, symbol_table)
             -- TODO:Finish the other primary expression types
         elseif(node_check(n, "EXPRESSION")) then
             n.value_type = check_expression(n)
+        elseif(node_check(n, "INITIALIZER_LIST")) then
+            n.value_type = check_initializer_list(n)
         else
             print(n.type)
             Diagnostics.submit(Message.error("Invalid primary expression", n.pos))
