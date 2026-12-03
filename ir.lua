@@ -1575,6 +1575,10 @@ end
                         n.place = emit_pointer_indexing(n.place, operation.value.place, IRVisitor:sizeof(n.value_types[i]))
                     else
                         n.place = emit_indexing(n.place, operation.value.place, IRVisitor:sizeof(n.value_types[i]))
+                        if(n.value_types[i].kind == Type.KINDS["ARRAY"]) then
+                            -- emit_address_of(n.place)
+                            n.place.type = "t" -- more efficient way of getting the address
+                        end
                     end
                     if(n.value_types[i].kind == Type.KINDS["LONG"]) then
                         n.place = copy_place(n.place)
@@ -1708,7 +1712,6 @@ end
                 if(aggregate_types[Type.INVERTED_KINDS[symbol.type.kind]]) then
                     
                     n.place = emit_address_of(symbol.place)
-                    
                 else
                     n.place = symbol.place
                 end

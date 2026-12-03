@@ -733,6 +733,10 @@ function CodeGen:peephole(tac)
             tac[i] = {type="st", source=c.source, dest=c.dest}
             table.remove(tac, i + 1)
             removals = removals + 1
+        elseif(c.type == "mov" and nc.type == "mov" and c.dest == nc.dest) then
+            tac[i] = {type="mov", source=nc.source, dest = c.dest}
+            table.remove(tac, i + 1)
+            removals = removals + 1
         end
     end
     --print("[OPTIMIZER] Removed", removals, "instructions")
