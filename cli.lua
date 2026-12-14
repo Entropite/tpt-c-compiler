@@ -14,7 +14,7 @@ if(_VERSION ~= "Lua 5.4") then
 end
 
 local usage = "Usage: lua cli.lua input.c [input2.c ...]  [--output output.asm] [--size total-memory-size] [--term-width width] [--term-height height] [--offset offset] [--symbols symbols.json]" 
-if(#arg < 1) then
+if(#arg < 1 or arg[1] == "--help") then
     print(usage)
     os.exit(1)
 end

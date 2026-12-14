@@ -503,7 +503,6 @@ function Type_Checker.type_check(ast, symbol_table)
     end
 
     function match_initializer_list(n, target_type, coercion_function)
-        
         assert(target_type.kind == Type.KINDS["ARRAY"] or target_type.kind == Type.KINDS["STRUCT"] or target_type.kind == Type.KINDS["UNION"], "Declared type must be an aggregate type")
         -- if((target_type.kind == Type.KINDS["ARRAY"] and target_type.length < #n) or (target_type.kind == Type.KINDS["STRUCT"] and #target_type.members < #n)) then
         --     return false
